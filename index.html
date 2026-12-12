@@ -169,6 +169,14 @@
         padding: 0 !important;
         resize: none !important;
       }
+
+      .breakdown-box select {
+        color: #000000 !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        appearance: none !important;
+      }
     }
   </style>
 </head>
@@ -479,15 +487,77 @@
         <div>
           <h3 class="font-display font-semibold text-sm sm:text-base text-white flex items-center gap-2">
             <i class="fa-solid fa-wand-magic-sparkles text-brandGold"></i>
-            <span>ใบแตกซีนอัตโนมัติ (Scene Breakdown Sheet)</span>
+            <span>ใบแตกซีนและตารางเวลาถ่ายทำ (Scene Breakdown & Call Time Sheet)</span>
           </h3>
-          <p class="text-xs text-gray-400 mt-0.5">ดึงเลขซีน, สถานที่, สรุปแอคชัน และอุปกรณ์จากหน้า Shot List มาจัดกลุ่มให้อัตโนมัติ</p>
+          <p class="text-xs text-gray-400 mt-0.5">จัดรูปแบบเวลาคิวกองถ่าย, เวลาของนักแสดง/ตัวประกอบ และเวลาของแต่ละซีนที่อ้างอิงจาก Shot List</p>
         </div>
         <button type="button" onclick="syncBreakdownFromShotList(true)" class="px-4 py-2 rounded-xl bg-brandGold/15 hover:bg-brandGold text-brandGold hover:text-black font-semibold text-xs transition-colors flex items-center gap-1.5">
           <i class="fa-solid fa-rotate"></i>
           <span>ซิงก์ข้อมูลล่าสุดจาก Shot List</span>
         </button>
       </div>
+
+      <!-- A. ตารางเวลาหลักของกองถ่าย & นักแสดง / ตัวประกอบ (แบบใบ Breakdown กองถ่าย) -->
+      <section class="breakdown-card bg-brandDark border border-white/15 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+          <h4 class="font-display font-bold text-sm sm:text-base text-white flex items-center gap-2">
+            <i class="fa-regular fa-clock text-brandGold"></i>
+            <span>ตารางเวลากองถ่าย & คิวนักแสดง (Crew / Cast Call Times)</span>
+          </h4>
+          <button type="button" onclick="addBreakdownCastRow()" class="no-print px-3 py-1.5 rounded-lg bg-white/10 hover:bg-brandGold text-white hover:text-black text-xs font-semibold transition-colors flex items-center gap-1.5">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>เพิ่มแถวนักแสดง / ตัวประกอบ</span>
+          </button>
+        </div>
+
+        <!-- แถวเวลาหลักของกอง (Leave Office / At Location / ON SET / SHOOTING / พักกินข้าว / Wrap) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div class="breakdown-box bg-brandBlack border border-white/10 rounded-xl p-2.5">
+            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Leave Office</label>
+            <input type="time" id="bd-leave-office" oninput="updateBreakdownScheduleMeta('leaveOffice', this.value)" class="w-full bg-transparent text-xs sm:text-sm font-mono text-white focus:outline-none">
+          </div>
+          <div class="breakdown-box bg-brandBlack border border-white/10 rounded-xl p-2.5">
+            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">At Location</label>
+            <input type="time" id="bd-at-location" oninput="updateBreakdownScheduleMeta('atLocation', this.value)" class="w-full bg-transparent text-xs sm:text-sm font-mono text-white focus:outline-none">
+          </div>
+          <div class="breakdown-box bg-brandBlack border border-brandGold/30 rounded-xl p-2.5">
+            <label class="block text-[10px] font-bold text-brandGold uppercase mb-1">ON SET</label>
+            <input type="time" id="bd-on-set" oninput="updateBreakdownScheduleMeta('onSet', this.value)" class="w-full bg-transparent text-xs sm:text-sm font-mono text-white focus:outline-none">
+          </div>
+          <div class="breakdown-box bg-brandBlack border border-brandGold/30 rounded-xl p-2.5">
+            <label class="block text-[10px] font-bold text-brandGold uppercase mb-1">SHOOTING</label>
+            <input type="time" id="bd-shooting" oninput="updateBreakdownScheduleMeta('shooting', this.value)" class="w-full bg-transparent text-xs sm:text-sm font-mono text-white focus:outline-none">
+          </div>
+          <div class="breakdown-box bg-brandBlack border border-white/10 rounded-xl p-2.5">
+            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">พักกินข้าว (Lunch)</label>
+            <input type="text" id="bd-lunch" placeholder="เช่น 12:30 - 13:30" oninput="updateBreakdownScheduleMeta('lunch', this.value)" class="w-full bg-transparent text-xs sm:text-sm font-mono text-white focus:outline-none">
+          </div>
+          <div class="breakdown-box bg-brandBlack border border-red-400/30 rounded-xl p-2.5">
+            <label class="block text-[10px] font-bold text-red-400 uppercase mb-1">Wrap (เลิกกอง)</label>
+            <input type="time" id="bd-wrap" oninput="updateBreakdownScheduleMeta('wrap', this.value)" class="w-full bg-transparent text-xs sm:text-sm font-mono text-white focus:outline-none">
+          </div>
+        </div>
+
+        <!-- ตารางเวลานักแสดงหลัก & ตัวประกอบ (CAST / CHARACTER / จำนวน / On Location / M/U & Hair / Wardrobe / On Set / Remarks) -->
+        <div class="overflow-x-auto">
+          <table class="shot-table w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-black/60 border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-400">
+                <th class="py-2.5 px-2.5 w-14 text-center">#</th>
+                <th class="py-2.5 px-2.5 min-w-[140px]">CHARACTER / CAST</th>
+                <th class="py-2.5 px-2.5 w-20 text-center">จำนวน</th>
+                <th class="py-2.5 px-2.5 w-28">On Location</th>
+                <th class="py-2.5 px-2.5 w-28">M/U & Hair</th>
+                <th class="py-2.5 px-2.5 w-28">Wardrobe</th>
+                <th class="py-2.5 px-2.5 w-28">On Set</th>
+                <th class="py-2.5 px-2.5 min-w-[140px]">Remarks</th>
+                <th class="no-print py-2.5 px-2.5 w-12 text-center">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="breakdown-cast-body" class="divide-y divide-white/5 text-xs"></tbody>
+          </table>
+        </div>
+      </section>
 
       <!-- Breakdown Cards Container -->
       <div id="breakdown-cards-container" class="space-y-6">
@@ -717,12 +787,28 @@
     const STORAGE_KEY_SHOTS = 'shotlist_studio_items_v1';
     const STORAGE_KEY_META = 'shotlist_studio_meta_v1';
     const STORAGE_KEY_BREAKDOWN = 'shotlist_studio_breakdown_v1';
+    const STORAGE_KEY_SCHEDULE = 'shotlist_studio_schedule_v1';
 
     let activeWorkspaceTab = 'shotlist'; // 'shotlist' | 'breakdown'
     let activeRoomId = '';
     const localTabChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('shotlist_studio_sync') : null;
     let shots = [];
-    let breakdownByScene = {}; // { [sceneKey]: { intExt, dayNight, cast, props, wardrobe, makeup, sound, equipment, vfxNotes } }
+    let breakdownByScene = {}; // { [sceneKey]: { timeRange, intExt, dayNight, cast, props, wardrobe, makeup, sound, equipment, vfxNotes } }
+    let breakdownSchedule = {
+      leaveOffice: '',
+      atLocation: '',
+      onSet: '10:00',
+      shooting: '11:30',
+      lunch: '12:00',
+      wrap: '22:00',
+      castRows: [
+        { id: 'c-1', no: '1', character: '', count: '', onLocation: '', muHair: '10:00', wardrobe: '10:30', onSet: '', remarks: '' },
+        { id: 'c-2', no: '2', character: '', count: '', onLocation: '', muHair: '10:00', wardrobe: '10:30', onSet: '', remarks: '' },
+        { id: 'c-3', no: '3', character: '', count: '', onLocation: '', muHair: '10:00', wardrobe: '10:30', onSet: '', remarks: '' },
+        { id: 'c-4', no: '4', character: '', count: '', onLocation: '', muHair: '10:00', wardrobe: '10:30', onSet: '', remarks: '' },
+        { id: 'c-5', no: '5 (EXTRA)', character: '', count: '', onLocation: '', muHair: '', wardrobe: '', onSet: '', remarks: '' }
+      ]
+    };
     let projectMeta = {
       title: 'โปรเจกต์ภาพยนตร์สั้น (Untitled)',
       director: '',
@@ -838,6 +924,15 @@
         if (savedBreakdown) {
           breakdownByScene = JSON.parse(savedBreakdown);
         }
+        const savedSchedule = localStorage.getItem(STORAGE_KEY_SCHEDULE);
+        if (savedSchedule) {
+          const parsedSchedule = JSON.parse(savedSchedule);
+          breakdownSchedule = {
+            ...breakdownSchedule,
+            ...parsedSchedule,
+            castRows: Array.isArray(parsedSchedule.castRows) ? parsedSchedule.castRows : breakdownSchedule.castRows
+          };
+        }
       } catch (e) {
         shots = [...SAMPLE_SHOTS];
         breakdownByScene = {};
@@ -849,6 +944,7 @@
       document.getElementById('meta-date').value = projectMeta.date || '';
       document.getElementById('meta-location').value = projectMeta.location || '';
 
+      renderBreakdownScheduleInputs();
       syncBreakdownFromShotList(false);
       syncPrintHeader();
       renderShotTable();
@@ -861,6 +957,7 @@
         localStorage.setItem(STORAGE_KEY_SHOTS, JSON.stringify(shots));
         localStorage.setItem(STORAGE_KEY_META, JSON.stringify(projectMeta));
         localStorage.setItem(STORAGE_KEY_BREAKDOWN, JSON.stringify(breakdownByScene));
+        localStorage.setItem(STORAGE_KEY_SCHEDULE, JSON.stringify(breakdownSchedule));
       } catch (e) {
         // Ignore storage quota errors
       }
@@ -871,7 +968,8 @@
           roomId: activeRoomId,
           meta: projectMeta,
           shots: shots,
-          breakdown: breakdownByScene
+          breakdown: breakdownByScene,
+          schedule: breakdownSchedule
         };
         if (window.pushCloudRoomState) {
           window.pushCloudRoomState(activeRoomId, syncPayload);
@@ -920,10 +1018,20 @@
         breakdownByScene = data.breakdown;
       }
 
+      if (data.schedule && typeof data.schedule === 'object') {
+        breakdownSchedule = {
+          ...breakdownSchedule,
+          ...data.schedule,
+          castRows: Array.isArray(data.schedule.castRows) ? data.schedule.castRows : breakdownSchedule.castRows
+        };
+        renderBreakdownScheduleInputs();
+      }
+
       try {
         localStorage.setItem(STORAGE_KEY_SHOTS, JSON.stringify(shots));
         localStorage.setItem(STORAGE_KEY_META, JSON.stringify(projectMeta));
         localStorage.setItem(STORAGE_KEY_BREAKDOWN, JSON.stringify(breakdownByScene));
+        localStorage.setItem(STORAGE_KEY_SCHEDULE, JSON.stringify(breakdownSchedule));
       } catch (e) {
         // Ignore storage errors
       }
@@ -1081,12 +1189,19 @@
     // ดึงข้อมูลจาก Shot List มาเติมลงโครงสร้าง Breakdown ของแต่ละซีนอัตโนมัติ
     function syncBreakdownFromShotList(notify = false) {
       const sceneMap = getUniqueScenesFromShots();
+      let runningStartSec = 0;
 
       sceneMap.forEach((sceneShots, sceneKey) => {
         const firstLoc = sceneShots.find(s => s.location && s.location !== '-')?.location || '';
         const upperLoc = firstLoc.toUpperCase();
         const detectedIntExt = upperLoc.includes('EXT') ? 'EXT.' : (upperLoc.includes('INT') ? 'INT.' : 'INT./EXT.');
         const detectedTime = (firstLoc.includes('ค่ำ') || firstLoc.includes('กลางคืน') || upperLoc.includes('NIGHT')) ? 'NIGHT (กลางคืน)' : 'DAY (กลางวัน)';
+
+        // คำนวณช่วงเวลาสะสมของซีนจากความยาวช็อตใน Shot List
+        const sceneDurationSec = sceneShots.reduce((sum, s) => sum + (parseInt(s.duration, 10) || 0), 0);
+        const sceneEndSec = runningStartSec + sceneDurationSec;
+        const autoTimeRange = `${formatSeconds(runningStartSec)} - ${formatSeconds(sceneEndSec)} (${sceneDurationSec}s)`;
+        runningStartSec = sceneEndSec;
 
         // รวมข้อมูลกล้อง/เลนส์/อุปกรณ์/เสียงจากทุกช็อตในซีนนี้
         const autoLenses = [...new Set(sceneShots.map(s => s.lens).filter(v => v && v !== '-'))];
@@ -1102,6 +1217,7 @@
 
         if (!breakdownByScene[sceneKey]) {
           breakdownByScene[sceneKey] = {
+            timeRange: autoTimeRange,
             intExt: detectedIntExt,
             dayNight: detectedTime,
             locationName: firstLoc,
@@ -1115,6 +1231,9 @@
             specialNotes: ''
           };
         } else {
+          if (!breakdownByScene[sceneKey].timeRange) {
+            breakdownByScene[sceneKey].timeRange = autoTimeRange;
+          }
           // อัปเดตค่าอ้างอิงอัตโนมัติหากช่องนั้นยังว่างอยู่
           if (!breakdownByScene[sceneKey].locationName && firstLoc) {
             breakdownByScene[sceneKey].locationName = firstLoc;
@@ -1131,8 +1250,98 @@
       saveState();
       if (notify) {
         renderBreakdownCards();
-        showToast('ซิงก์ข้อมูลล่าสุดจาก Shot List เข้าสู่ Breakdown แล้ว');
+        showToast('ซิงก์ข้อมูลล่าสุดและช่วงเวลาจาก Shot List เข้าสู่ Breakdown แล้ว');
       }
+    }
+
+    function renderBreakdownScheduleInputs() {
+      const leaveEl = document.getElementById('bd-leave-office');
+      const locEl = document.getElementById('bd-at-location');
+      const setEl = document.getElementById('bd-on-set');
+      const shootEl = document.getElementById('bd-shooting');
+      const lunchEl = document.getElementById('bd-lunch');
+      const wrapEl = document.getElementById('bd-wrap');
+
+      if (leaveEl) leaveEl.value = breakdownSchedule.leaveOffice || '';
+      if (locEl) locEl.value = breakdownSchedule.atLocation || '';
+      if (setEl) setEl.value = breakdownSchedule.onSet || '';
+      if (shootEl) shootEl.value = breakdownSchedule.shooting || '';
+      if (lunchEl) lunchEl.value = breakdownSchedule.lunch || '';
+      if (wrapEl) wrapEl.value = breakdownSchedule.wrap || '';
+
+      renderBreakdownCastRows();
+    }
+
+    function updateBreakdownScheduleMeta(field, value) {
+      breakdownSchedule[field] = value;
+      saveState();
+    }
+
+    function renderBreakdownCastRows() {
+      const tbody = document.getElementById('breakdown-cast-body');
+      if (!tbody) return;
+      const rows = Array.isArray(breakdownSchedule.castRows) ? breakdownSchedule.castRows : [];
+
+      tbody.innerHTML = rows.map((row, idx) => `
+        <tr class="hover:bg-white/[0.02]">
+          <td class="py-2 px-2 text-center font-mono font-semibold text-brandGold">${escapeHtml(row.no || String(idx + 1))}</td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeHtml(row.character || '')}" oninput="updateBreakdownCastField(${idx}, 'character', this.value)" placeholder="ชื่อตัวละคร / นักแสดง" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs text-white focus:outline-none">
+          </td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeHtml(row.count || '')}" oninput="updateBreakdownCastField(${idx}, 'count', this.value)" placeholder="จำนวน" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs text-center text-white focus:outline-none">
+          </td>
+          <td class="py-2 px-2">
+            <input type="time" value="${escapeHtml(row.onLocation || '')}" oninput="updateBreakdownCastField(${idx}, 'onLocation', this.value)" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none">
+          </td>
+          <td class="py-2 px-2">
+            <input type="time" value="${escapeHtml(row.muHair || '')}" oninput="updateBreakdownCastField(${idx}, 'muHair', this.value)" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none">
+          </td>
+          <td class="py-2 px-2">
+            <input type="time" value="${escapeHtml(row.wardrobe || '')}" oninput="updateBreakdownCastField(${idx}, 'wardrobe', this.value)" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none">
+          </td>
+          <td class="py-2 px-2">
+            <input type="time" value="${escapeHtml(row.onSet || '')}" oninput="updateBreakdownCastField(${idx}, 'onSet', this.value)" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs font-mono text-white focus:outline-none">
+          </td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeHtml(row.remarks || '')}" oninput="updateBreakdownCastField(${idx}, 'remarks', this.value)" placeholder="หมายเหตุเวลา / คิว" class="w-full bg-brandBlack/60 border border-white/10 focus:border-brandGold rounded-lg px-2 py-1 text-xs text-white focus:outline-none">
+          </td>
+          <td class="no-print py-2 px-2 text-center">
+            <button type="button" onclick="removeBreakdownCastRow(${idx})" class="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white transition-colors" title="ลบแถวนี้">
+              <i class="fa-solid fa-trash text-[11px]"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateBreakdownCastField(index, field, value) {
+      if (!breakdownSchedule.castRows[index]) return;
+      breakdownSchedule.castRows[index][field] = value;
+      saveState();
+    }
+
+    function addBreakdownCastRow() {
+      const nextNum = breakdownSchedule.castRows.length + 1;
+      breakdownSchedule.castRows.push({
+        id: `c-${Date.now()}`,
+        no: String(nextNum),
+        character: '',
+        count: '',
+        onLocation: '',
+        muHair: '',
+        wardrobe: '',
+        onSet: '',
+        remarks: ''
+      });
+      saveState();
+      renderBreakdownCastRows();
+    }
+
+    function removeBreakdownCastRow(index) {
+      breakdownSchedule.castRows.splice(index, 1);
+      saveState();
+      renderBreakdownCastRows();
     }
 
     function updateBreakdownField(sceneKey, field, value) {
@@ -1190,8 +1399,13 @@
                 </div>
               </div>
 
-              <div class="text-xs text-gray-300 font-mono">
-                จำนวน <strong>${sceneShots.length}</strong> ช็อต | เวลารวม <strong>${formatSeconds(sceneDuration)}</strong> (${sceneDuration}s)
+              <div class="flex flex-wrap items-center gap-2 text-xs text-gray-300 font-mono">
+                <div class="flex items-center gap-1.5 bg-brandDark border border-brandGold/30 rounded-lg px-2.5 py-1">
+                  <i class="fa-regular fa-clock text-brandGold"></i>
+                  <span class="text-[11px] text-gray-400">เวลา:</span>
+                  <input type="text" value="${escapeHtml(bd.timeRange || '')}" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'timeRange', this.value)" placeholder="เช่น 10:00 - 11:30" class="w-32 bg-transparent text-xs font-mono text-white focus:outline-none">
+                </div>
+                <span>จำนวน <strong>${sceneShots.length}</strong> ช็อต | เวลารวม <strong>${formatSeconds(sceneDuration)}</strong> (${sceneDuration}s)</span>
               </div>
             </div>
 
