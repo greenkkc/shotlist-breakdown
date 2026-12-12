@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shot List Studio - ระบบเขียนและพิมพ์ตาราง Shot List</title>
+
+  <!-- Google Fonts: Kanit & Prompt & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Kanit:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+            display: ['Kanit', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brandBlack: '#0F1115',
+            brandDark: '#171A21',
+            brandGold: '#F5C518',
+            brandGoldHover: '#E0B000',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0F1115;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2D323E;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #F5C518;
+    }
+
+    /* Animation */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* =========================================================================
+       PRINT STYLES (จัดรูปแบบหน้ากระดาษ A4 สำหรับสั่งปริ้นหรือบันทึกเป็น PDF)
+       ========================================================================= */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm 12mm;
+      }
+
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        font-size: 11px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* ซ่อนส่วนควบคุมที่ไม่ต้องการให้ติดไปในกระดาษปริ้น */
+      .no-print {
+        display: none !important;
+      }
+
+      /* แสดงส่วนหัวสำหรับกระดาษปริ้น */
+      .print-only {
+        display: block !important;
+      }
+
+      .print-container {
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #FFFFFF !important;
+      }
+
+      /* ตารางสำหรับปริ้น */
+      table.shot-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+
+      table.shot-table th {
+        background-color: #111111 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #111111 !important;
+        padding: 6px 6px !important;
+        font-size: 10px !important;
+        text-transform: uppercase;
+      }
+
+      table.shot-table td {
+        border: 1px solid #999999 !important;
+        padding: 6px 6px !important;
+        color: #000000 !important;
+        background: #FFFFFF !important;
+        vertical-align: top !important;
+        font-size: 10.5px !important;
+        page-break-inside: avoid !important;
+      }
+
+      table.shot-table tr:nth-child(even) td {
+        background-color: #F8F9FA !important;
+      }
+
+      .print-badge {
+        background: #F3F4F6 !important;
+        color: #111111 !important;
+        border: 1px solid #CCCCCC !important;
+        padding: 1px 4px !important;
+        border-radius: 3px !important;
+        font-weight: 600 !important;
+      }
+
+      .breakdown-card {
+        border: 1.5px solid #111111 !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        page-break-inside: avoid !important;
+        margin-bottom: 14px !important;
+        border-radius: 6px !important;
+      }
+
+      .breakdown-card-header {
+        background: #111111 !important;
+        color: #FFFFFF !important;
+        padding: 6px 10px !important;
+      }
+
+      .breakdown-box {
+        border: 1px solid #BBBBBB !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        padding: 6px !important;
+      }
+
+      .breakdown-box input,
+      .breakdown-box textarea {
+        color: #000000 !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        resize: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-brandBlack text-gray-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =======================================================================
+       1. TOP NAVIGATION BAR (ซ่อนตอนสั่งปริ้น)
+       ======================================================================= -->
+  <header class="no-print sticky top-0 z-30 bg-brandBlack/95 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Mode Switcher -->
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-brandGold text-black flex items-center justify-center shadow-lg shadow-brandGold/20">
+            <i class="fa-solid fa-clapperboard text-lg"></i>
+          </div>
+          <div>
+            <h1 class="font-display font-bold text-lg sm:text-xl text-white leading-none">
+              ShotList <span class="text-brandGold">& Breakdown</span>
+            </h1>
+            <p class="text-[11px] text-gray-400 mt-1">ระบบเขียนตารางถ่ายทำ & แตก Breakdown ซีน</p>
+          </div>
+        </div>
+
+        <!-- Tab Switcher: Shot List vs Scene Breakdown -->
+        <div class="flex items-center bg-brandDark p-1 rounded-xl border border-white/10">
+          <button type="button" id="tab-shotlist" onclick="switchWorkspaceTab('shotlist')" class="px-3.5 py-1.5 rounded-lg bg-brandGold text-black font-display font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-list-ol"></i>
+            <span>1. Shot List</span>
+          </button>
+          <button type="button" id="tab-breakdown" onclick="switchWorkspaceTab('breakdown')" class="px-3.5 py-1.5 rounded-lg text-gray-300 hover:text-white font-display font-semibold text-xs sm:text-sm transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group text-brandGold"></i>
+            <span>2. Scene Breakdown</span>
+            <span id="badge-scene-count" class="px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono">0</span>
+          </button>
+        </div>
+
+        <!-- Realtime Collaboration Room Bar -->
+        <div class="flex items-center gap-2 bg-brandDark px-3 py-1.5 rounded-xl border border-brandGold/30">
+          <span id="collab-dot" class="w-2 h-2 rounded-full bg-gray-500 shrink-0"></span>
+          <span id="collab-room-label" class="text-[11px] font-mono text-gray-300">โหมดส่วนตัว</span>
+          <button type="button" onclick="openCollabModal()" class="px-2.5 py-1 rounded-lg bg-brandGold/15 hover:bg-brandGold text-brandGold hover:text-black text-[11px] font-semibold transition-colors flex items-center gap-1">
+            <i class="fa-solid fa-users"></i>
+            <span>ห้องทำงานร่วมกัน</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toolbar Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="loadSampleData()" class="px-3 py-2 rounded-xl bg-brandDark hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 transition-colors flex items-center gap-1.5" title="โหลดข้อมูลตัวอย่าง">
+          <i class="fa-solid fa-wand-magic-sparkles text-brandGold"></i>
+          <span class="hidden sm:inline">ใส่ตัวอย่าง</span>
+        </button>
+
+        <button type="button" onclick="exportJsonFile()" class="px-3 py-2 rounded-xl bg-brandDark hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 transition-colors flex items-center gap-1.5" title="บันทึกไฟล์ข้อมูลไว้แก้ไขต่อ">
+          <i class="fa-solid fa-download text-brandGold"></i>
+          <span class="hidden sm:inline">บันทึกไฟล์</span>
+        </button>
+
+        <label class="px-3 py-2 rounded-xl bg-brandDark hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 transition-colors flex items-center gap-1.5 cursor-pointer" title="นำเข้าไฟล์ JSON ที่เคยบันทึก">
+          <i class="fa-solid fa-upload text-brandGold"></i>
+          <span class="hidden sm:inline">เปิดไฟล์</span>
+          <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJsonFile(event)">
+        </label>
+
+        <button type="button" onclick="openClearModal()" class="px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs font-medium text-red-400 transition-colors flex items-center gap-1.5" title="ล้างข้อมูลทั้งหมด">
+          <i class="fa-solid fa-trash-can"></i>
+          <span class="hidden md:inline">ล้างข้อมูล</span>
+        </button>
+
+        <button type="button" onclick="printCurrentView()" class="px-4 py-2 rounded-xl bg-brandGold hover:bg-brandGoldHover text-black font-display font-bold text-xs sm:text-sm shadow-lg shadow-brandGold/25 transition-all flex items-center gap-2">
+          <i class="fa-solid fa-print"></i>
+          <span id="print-btn-label">ปริ้น Shot List</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       2. MAIN WORKSPACE
+       ======================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 print-container">
+
+    <!-- A. ข้อมูลหัวกระดาษโปรเจกต์ (Project Header Metadata) -->
+    <section class="bg-brandDark border border-white/10 rounded-2xl p-4 sm:p-5 print-container">
+      <div class="no-print flex items-center justify-between mb-3 pb-2 border-b border-white/10">
+        <h2 class="font-display font-semibold text-sm sm:text-base text-white flex items-center gap-2">
+          <i class="fa-solid fa-film text-brandGold"></i>
+          <span>ข้อมูลโปรเจกต์ (ใช้ร่วมกันทั้ง Shot List และ Breakdown)</span>
+        </h2>
+        <span class="text-[11px] text-gray-400">บันทึกอัตโนมัติในเบราว์เซอร์</span>
+      </div>
+
+      <!-- Print Only Header Banner -->
+      <div class="hidden print-only mb-4 pb-3 border-b-2 border-black">
+        <div class="flex items-end justify-between">
+          <div>
+            <div id="print-doc-type" class="text-[10px] font-bold tracking-widest uppercase text-gray-600">PRODUCTION SHOT LIST</div>
+            <h1 id="print-project-title" class="text-2xl font-bold text-black mt-0.5">ชื่อโปรเจกต์ / ภาพยนตร์สั้น</h1>
+          </div>
+          <div class="text-right text-xs text-black space-y-0.5">
+            <div><strong>วันที่ถ่ายทำ:</strong> <span id="print-shoot-date">-</span></div>
+            <div><strong>จำนวนซีน:</strong> <span id="print-total-scenes">0</span> ซีน | <strong>จำนวนช็อต:</strong> <span id="print-total-shots">0</span> ช็อต | <strong>เวลารวม:</strong> <span id="print-total-duration">00:00</span></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-4 mt-3 pt-2 border-t border-gray-300 text-xs text-black">
+          <div><strong>ผู้กำกับ (Director):</strong> <span id="print-director">-</span></div>
+          <div><strong>ผู้กำกับภาพ (DOP):</strong> <span id="print-dop">-</span></div>
+          <div><strong>ผู้ช่วยผู้กำกับ (1st AD):</strong> <span id="print-ad">-</span></div>
+          <div><strong>สถานที่หลัก (Location):</strong> <span id="print-location">-</span></div>
+        </div>
+      </div>
+
+      <!-- Editable Project Inputs -->
+      <div class="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="lg:col-span-2">
+          <label class="block text-[11px] text-gray-400 mb-1">ชื่อโปรเจกต์ / ชื่อเรื่อง (Project Title)</label>
+          <input type="text" id="meta-title" placeholder="เช่น คืนสุดท้ายที่สถานีรถไฟ" class="meta-input w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">ผู้กำกับ (Director)</label>
+          <input type="text" id="meta-director" placeholder="ชื่อผู้กำกับ" class="meta-input w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">ผู้กำกับภาพ (DOP / Camera)</label>
+          <input type="text" id="meta-dop" placeholder="ชื่อตากล้อง" class="meta-input w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">วันที่ถ่ายทำ (Shoot Date)</label>
+          <input type="date" id="meta-date" class="meta-input w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">สถานที่หลัก / 1st AD</label>
+          <input type="text" id="meta-location" placeholder="เช่น สตูดิโอ A / ชื่อผู้ช่วย" class="meta-input w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 1: SHOT LIST VIEW
+         ===================================================================== -->
+    <div id="view-shotlist" class="space-y-6">
+      <!-- B. ฟอร์มเพิ่ม / แก้ไข Shot (ซ่อนตอนสั่งปริ้น) -->
+      <section class="no-print bg-brandDark border border-brandGold/30 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-white/10">
+          <h3 id="form-heading" class="font-display font-semibold text-sm sm:text-base text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-brandGold"></span>
+            <span>เพิ่มช็อตใหม่เข้าตาราง (Add New Shot)</span>
+          </h3>
+          <button type="button" id="cancel-edit-btn" onclick="cancelEditMode()" class="hidden text-xs text-red-400 hover:underline">
+            ยกเลิกการแก้ไข
+          </button>
+        </div>
+
+        <form id="shot-form" onsubmit="handleSaveShot(event)" class="space-y-4">
+          <input type="hidden" id="edit-shot-id" value="">
+
+          <!-- Row 1: Scene, Shot, Shot Size, Camera Angle, Movement, Lens -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Scene (ซีนที่) *</label>
+              <input type="text" id="in-scene" placeholder="เช่น 1" value="1" required class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono focus:outline-none">
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Shot (ช็อตที่) *</label>
+              <input type="text" id="in-shot" placeholder="เช่น 1A" value="1" required class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono focus:outline-none">
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Shot Size (ขนาดภาพ)</label>
+              <select id="in-size" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+                <option value="EWS (Extreme Wide)">EWS (ภาพกว้างไกลมาก)</option>
+                <option value="WS (Wide Shot)">WS (ภาพกว้างเต็มตัว)</option>
+                <option value="FS (Full Shot)">FS (ภาพเต็มตัว)</option>
+                <option value="MS (Medium Shot)" selected>MS (ภาพครึ่งตัว)</option>
+                <option value="MCU (Medium Close-Up)">MCU (ภาพระดับอก)</option>
+                <option value="CU (Close-Up)">CU (ภาพโคลสอัปใบหน้า)</option>
+                <option value="ECU (Extreme Close-Up)">ECU (ภาพเจาะใกล้มาก)</option>
+                <option value="OTS (Over The Shoulder)">OTS (ถ่ายข้ามไหล่)</option>
+                <option value="POV (Point of View)">POV (มุมมองสายตาตัวละคร)</option>
+                <option value="Insert / Cutaway">Insert / Cutaway</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Camera Angle (มุมกล้อง)</label>
+              <select id="in-angle" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+                <option value="Eye Level" selected>Eye Level (ระดับสายตา)</option>
+                <option value="High Angle">High Angle (มุมสูง)</option>
+                <option value="Low Angle">Low Angle (มุมต่ำ/มุมเงย)</option>
+                <option value="Bird's Eye / Top">Bird's Eye (มุมมองนก)</option>
+                <option value="Dutch Angle">Dutch Angle (มุมเอียง)</option>
+                <option value="Over Head">Over Head (เหนือศีรษะ)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Movement (การเคลื่อนกล้อง)</label>
+              <select id="in-movement" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+                <option value="Static" selected>Static (ตั้งนิ่ง)</option>
+                <option value="Pan Left / Right">Pan (ส่ายซ้าย/ขวา)</option>
+                <option value="Tilt Up / Down">Tilt (ก้ม/เงย)</option>
+                <option value="Dolly In / Out">Dolly (เคลื่อนเข้า/ออก)</option>
+                <option value="Tracking / Follow">Tracking (เดินตาม)</option>
+                <option value="Handheld">Handheld (ถือถ่าย)</option>
+                <option value="Gimbal / Steadicam">Gimbal (กิมบอล)</option>
+                <option value="Crane / Jib">Crane / Jib</option>
+                <option value="Drone">Drone (โดรน)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Lens / FPS (เลนส์/เฟรมเรต)</label>
+              <input type="text" id="in-lens" placeholder="เช่น 35mm / 24fps" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Row 2: Location/INT-EXT, Duration, Action/Description, Audio/Dialogue, Equipment -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-3">
+              <label class="block text-[11px] text-gray-300 mb-1">INT./EXT. & สถานที่ (Location)</label>
+              <input type="text" id="in-location" placeholder="เช่น INT. ห้องนอน - กลางคืน" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+            </div>
+
+            <div class="lg:col-span-2">
+              <label class="block text-[11px] text-gray-300 mb-1">ความยาว (วินาที)</label>
+              <input type="number" id="in-duration" min="1" max="3600" placeholder="เช่น 10" value="8" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono focus:outline-none">
+            </div>
+
+            <div class="lg:col-span-4">
+              <label class="block text-[11px] text-gray-300 mb-1">รายละเอียดภาพ / แอคชัน (Action & Visual) *</label>
+              <input type="text" id="in-description" placeholder="บรรยายสิ่งที่เกิดขึ้นในเฟรม เช่น พระเอกเดินเปิดประตูเข้ามา..." required class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+            </div>
+
+            <div class="lg:col-span-3">
+              <label class="block text-[11px] text-gray-300 mb-1">เสียง / บทพูด / อุปกรณ์ (Audio & Gear)</label>
+              <input type="text" id="in-notes" placeholder="เช่น บทพูดเปิดฉาก / ใช้ไฟ Key Light" class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Submit Row -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="text-xs text-gray-400">
+              ข้อมูล Scene, Location และอุปกรณ์จะถูกส่งไปสร้างหน้า <button type="button" onclick="switchWorkspaceTab('breakdown')" class="text-brandGold underline hover:text-brandGoldHover">Scene Breakdown</button> ให้อัตโนมัติ
+            </div>
+            <button type="submit" id="submit-shot-btn" class="px-5 py-2.5 rounded-xl bg-brandGold hover:bg-brandGoldHover text-black font-display font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-md">
+              <i class="fa-solid fa-plus"></i>
+              <span>เพิ่มช็อตลงตาราง</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- C. ตารางแสดงรายการ Shot List (รวมส่วนที่ปริ้นออกกระดาษ) -->
+      <section class="bg-brandDark border border-white/10 rounded-2xl overflow-hidden print-container">
+        <div class="no-print px-4 sm:px-5 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h3 class="font-display font-semibold text-sm sm:text-base text-white">ตารางรายการช็อต (Shot List Table)</h3>
+            <span id="badge-shot-count" class="px-2.5 py-0.5 rounded-full bg-brandGold/15 text-brandGold text-xs font-mono font-semibold">0 ช็อต</span>
+            <span id="badge-total-time" class="px-2.5 py-0.5 rounded-full bg-white/10 text-gray-300 text-xs font-mono">รวม 00:00</span>
+          </div>
+
+          <div class="relative w-full sm:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+            <input type="text" id="filter-scene-input" oninput="renderShotTable()" placeholder="กรองตามซีน, ขนาดภาพ, สถานที่..." class="w-full bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none">
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="shot-table w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-black/60 border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-400">
+                <th class="py-3 px-3 w-10 text-center">ถ่ายแล้ว</th>
+                <th class="py-3 px-3 w-16">Scene</th>
+                <th class="py-3 px-3 w-16">Shot</th>
+                <th class="py-3 px-3 w-24">Shot Size</th>
+                <th class="py-3 px-3 w-28">Angle</th>
+                <th class="py-3 px-3 w-28">Movement</th>
+                <th class="py-3 px-3 w-24">Lens/FPS</th>
+                <th class="py-3 px-3 w-36">Location</th>
+                <th class="py-3 px-3 min-w-[200px]">Action / Visual Description</th>
+                <th class="py-3 px-3 w-40">Audio / Gear / Notes</th>
+                <th class="py-3 px-3 w-16 text-center">เวลา</th>
+                <th class="no-print py-3 px-3 w-28 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="shot-table-body" class="divide-y divide-white/5 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+
+        <div id="table-empty-state" class="hidden py-12 px-4 text-center space-y-2">
+          <p class="text-sm text-gray-300 font-medium">ยังไม่มีรายการช็อตในตาราง</p>
+          <p class="text-xs text-gray-500">กรอกข้อมูลในฟอร์มด้านบนเพื่อเพิ่มช็อตแรก หรือกด "ใส่ตัวอย่าง" ที่มุมขวาบน</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- =====================================================================
+         VIEW 2: SCENE BREAKDOWN VIEW (อ้างอิงข้อมูลจาก Shot List อัตโนมัติ)
+         ===================================================================== -->
+    <div id="view-breakdown" class="hidden space-y-6">
+      <div class="no-print bg-brandDark border border-brandGold/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="font-display font-semibold text-sm sm:text-base text-white flex items-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles text-brandGold"></i>
+            <span>ใบแตกซีนอัตโนมัติ (Scene Breakdown Sheet)</span>
+          </h3>
+          <p class="text-xs text-gray-400 mt-0.5">ดึงเลขซีน, สถานที่, สรุปแอคชัน และอุปกรณ์จากหน้า Shot List มาจัดกลุ่มให้อัตโนมัติ</p>
+        </div>
+        <button type="button" onclick="syncBreakdownFromShotList(true)" class="px-4 py-2 rounded-xl bg-brandGold/15 hover:bg-brandGold text-brandGold hover:text-black font-semibold text-xs transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate"></i>
+          <span>ซิงก์ข้อมูลล่าสุดจาก Shot List</span>
+        </button>
+      </div>
+
+      <!-- Breakdown Cards Container -->
+      <div id="breakdown-cards-container" class="space-y-6">
+        <!-- Scene Breakdown cards injected via JS -->
+      </div>
+
+      <!-- Breakdown Empty State -->
+      <div id="breakdown-empty-state" class="hidden bg-brandDark border border-white/10 rounded-2xl py-14 px-4 text-center space-y-3">
+        <div class="w-14 h-14 rounded-full bg-brandBlack border border-white/10 mx-auto flex items-center justify-center text-brandGold text-xl">
+          <i class="fa-solid fa-layer-group"></i>
+        </div>
+        <h4 class="font-display font-semibold text-base text-white">ยังไม่มีซีนสำหรับทำ Breakdown</h4>
+        <p class="text-xs text-gray-400 max-w-md mx-auto">เพิ่มรายการช็อตในแท็บ "1. Shot List" ก่อน แล้วระบบจะดึงข้อมูลซีนมาสร้าง Breakdown Sheet ให้โดยอัตโนมัติ</p>
+        <button type="button" onclick="switchWorkspaceTab('shotlist')" class="px-4 py-2 rounded-xl bg-brandGold text-black font-semibold text-xs">
+          กลับไปหน้า Shot List
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- =======================================================================
+       3. CONFIRM CLEAR MODAL & REALTIME COLLAB ROOM MODAL
+       ======================================================================= -->
+  <div id="collab-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-brandDark border border-brandGold/40 rounded-2xl max-w-md w-full p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brandGold/20 text-brandGold flex items-center justify-center">
+            <i class="fa-solid fa-users"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-bold text-base text-white">ทำงานร่วมกันแบบเรียลไทม์</h3>
+            <p class="text-[11px] text-gray-400">แชร์รหัสห้องให้ทีมงานต่างสถานที่แก้ไขพร้อมกัน</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeCollabModal()" class="text-gray-400 hover:text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-300 mb-1">รหัสห้องโปรเจกต์ (Room ID)</label>
+          <div class="flex gap-2">
+            <input type="text" id="collab-room-input" placeholder="เช่น FILM-2026-A1" class="flex-1 bg-brandBlack border border-white/15 focus:border-brandGold rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-mono uppercase focus:outline-none">
+            <button type="button" onclick="generateNewRoomCode()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white whitespace-nowrap" title="สุ่มรหัสห้องใหม่">
+              สุ่มรหัส
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" onclick="joinCollabRoom()" class="flex-1 py-2.5 rounded-xl bg-brandGold hover:bg-brandGoldHover text-black font-display font-bold text-xs sm:text-sm transition-colors">
+            เชื่อมต่อ / เข้าห้องนี้
+          </button>
+          <button type="button" onclick="copyRoomInviteLink()" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white flex items-center gap-1.5">
+            <i class="fa-solid fa-copy"></i>
+            <span>คัดลอกลิงก์เชิญ</span>
+          </button>
+        </div>
+
+        <div id="collab-active-info" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between">
+          <span>กำลังซิงก์เรียลไทม์ห้อง: <strong id="collab-current-room-display" class="font-mono"></strong></span>
+          <button type="button" onclick="leaveCollabRoom()" class="text-red-400 hover:underline text-[11px]">ออกจากห้อง</button>
+        </div>
+
+        <div id="collab-user-id-box" class="hidden px-3 py-2 rounded-xl bg-brandBlack border border-white/10 text-[11px] text-gray-400 break-all">
+          รหัสผู้ใช้งานของคุณ: <span id="collab-user-id-display" class="font-mono text-gray-200"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="clear-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-brandDark border border-white/15 rounded-2xl max-w-sm w-full p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center gap-3 text-red-400">
+        <div class="w-10 h-10 rounded-full bg-red-500/15 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-bold text-base text-white">ยืนยันการล้างตาราง?</h3>
+          <p class="text-xs text-gray-400">รายการช็อตทั้งหมดในตารางปัจจุบันจะถูกลบออก</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeClearModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-white">ยกเลิก</button>
+        <button type="button" onclick="confirmClearAll()" class="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-xs font-bold text-white">ลบทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       4. REALTIME CLOUD SYNC (FIREBASE FIRESTORE) & JAVASCRIPT LOGIC
+       ======================================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'shotlist-collab-studio';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeRoom = null;
+    let isApplyingRemoteUpdate = false;
+    let pendingRoomIdToJoin = '';
+
+    function exposeUserIdBadge() {
+      const box = document.getElementById('collab-user-id-box');
+      const display = document.getElementById('collab-user-id-display');
+      if (box && display && currentUser && currentUser.uid) {
+        display.textContent = currentUser.uid;
+        box.classList.remove('hidden');
+      }
+    }
+
+    async function initCloudCollab() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // ตรวจสอบ custom auth token ก่อน แล้วจึง fallback เป็น signInAnonymously
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        exposeUserIdBadge();
+
+        // หากมีห้องที่รอเชื่อมต่อ (เช่น จาก query string ?room=) ให้เริ่มซิงก์ทันทีหลัง auth เสร็จ
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomFromUrl = (urlParams.get('room') || pendingRoomIdToJoin || '').trim().toUpperCase();
+        if (roomFromUrl && window.connectToRoomById) {
+          window.connectToRoomById(roomFromUrl);
+        }
+      } catch (err) {
+        // Fallback to local/broadcast mode silently
+      }
+    }
+
+    window.subscribeCloudRoom = function (roomId, onRemoteData) {
+      const cleanRoom = (roomId || '').trim().toUpperCase();
+      if (!cleanRoom) return false;
+      pendingRoomIdToJoin = cleanRoom;
+
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+
+      if (!db || !currentUser) return false;
+
+      // ใช้ path ตามกฎ /artifacts/{appId}/public/data/{collectionName}
+      const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'shotlist_rooms', cleanRoom);
+
+      // ดึงข้อมูลห้องที่มีอยู่ก่อนหากมี เพื่อให้ผู้เข้าห้องใหม่เห็นข้อมูลล่าสุดทันที
+      getDoc(roomDocRef)
+        .then((snap) => {
+          if (!snap.exists()) return;
+          const existing = snap.data();
+          if (existing && existing.updatedBy !== currentUser.uid) {
+            isApplyingRemoteUpdate = true;
+            try {
+              onRemoteData(existing);
+            } finally {
+              isApplyingRemoteUpdate = false;
+            }
+          }
+        })
+        .catch(() => {
+          // Ignore initial read error if offline
+        });
+
+      unsubscribeRoom = onSnapshot(
+        roomDocRef,
+        (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          if (!data || data.updatedBy === currentUser.uid) return;
+          isApplyingRemoteUpdate = true;
+          try {
+            onRemoteData(data);
+          } finally {
+            isApplyingRemoteUpdate = false;
+          }
+        },
+        () => {
+          // Handle permission/network errors gracefully without unhandled rejection
+        }
+      );
+      return true;
+    };
+
+    window.pushCloudRoomState = async function (roomId, payload) {
+      const cleanRoom = (roomId || '').trim().toUpperCase();
+      if (!db || !currentUser || !cleanRoom || isApplyingRemoteUpdate) return;
+      try {
+        const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'shotlist_rooms', cleanRoom);
+        await setDoc(
+          roomDocRef,
+          {
+            roomId: cleanRoom,
+            meta: payload.meta || {},
+            shotsJson: JSON.stringify(Array.isArray(payload.shots) ? payload.shots : []),
+            breakdownJson: JSON.stringify(payload.breakdown || {}),
+            updatedBy: currentUser.uid,
+            updatedAt: Date.now()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        // Ignore transient write errors
+      }
+    };
+
+    initCloudCollab();
+  </script>
+
+  <script>
+    const STORAGE_KEY_SHOTS = 'shotlist_studio_items_v1';
+    const STORAGE_KEY_META = 'shotlist_studio_meta_v1';
+    const STORAGE_KEY_BREAKDOWN = 'shotlist_studio_breakdown_v1';
+
+    let activeWorkspaceTab = 'shotlist'; // 'shotlist' | 'breakdown'
+    let activeRoomId = '';
+    const localTabChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('shotlist_studio_sync') : null;
+    let shots = [];
+    let breakdownByScene = {}; // { [sceneKey]: { intExt, dayNight, cast, props, wardrobe, makeup, sound, equipment, vfxNotes } }
+    let projectMeta = {
+      title: 'โปรเจกต์ภาพยนตร์สั้น (Untitled)',
+      director: '',
+      dop: '',
+      date: new Date().toISOString().split('T')[0],
+      location: ''
+    };
+
+    // ข้อมูลตัวอย่างมาตรฐานกองถ่าย
+    const SAMPLE_SHOTS = [
+      {
+        id: 'sh-1',
+        completed: false,
+        scene: '1',
+        shot: '1',
+        size: 'EWS (Extreme Wide)',
+        angle: 'High Angle',
+        movement: 'Static',
+        lens: '24mm / 24fps',
+        location: 'EXT. สถานีรถไฟ - ค่ำ',
+        description: 'ภาพมุมสูงเห็นชานชาลารถไฟท่ามกลางสายฝน ตัวละครเอกยืนถือกระเป๋าเดินทางอยู่เพียงลำพัง',
+        notes: 'เสียงฝนตก + เสียงประกาศสถานี, ไฟ Backlight',
+        duration: 10
+      },
+      {
+        id: 'sh-2',
+        completed: false,
+        scene: '1',
+        shot: '2',
+        size: 'MS (Medium Shot)',
+        angle: 'Eye Level',
+        movement: 'Tracking / Follow',
+        lens: '35mm / 24fps',
+        location: 'EXT. ชานชาลา - ค่ำ',
+        description: 'กล้องเดินตามตัวละครเอกที่เดินช้าๆ ไปหยุดที่ม้านั่งไม้ มองนาฬิกาข้อมือด้วยสีหน้ากังวล',
+        notes: 'Gimbal, เสียงฝีเท้าบนพื้นเปียก',
+        duration: 12
+      },
+      {
+        id: 'sh-3',
+        completed: false,
+        scene: '1',
+        shot: '3',
+        size: 'CU (Close-Up)',
+        angle: 'Eye Level',
+        movement: 'Static',
+        lens: '85mm / 24fps',
+        location: 'EXT. ม้านั่งชานชาลา - ค่ำ',
+        description: 'เจาะสีหน้าและแววตาของตัวละครเอกเมื่อได้ยินเสียงฝีเท้าของใครบางคนเดินเข้ามาใกล้',
+        notes: 'บทพูด: "นึกว่าจะไม่มาซะแล้ว"',
+        duration: 6
+      },
+      {
+        id: 'sh-4',
+        completed: false,
+        scene: '2',
+        shot: '1',
+        size: 'OTS (Over The Shoulder)',
+        angle: 'Eye Level',
+        movement: 'Dolly In / Out',
+        lens: '50mm / 24fps',
+        location: 'INT. ตู้โดยสารรถไฟ - ค่ำ',
+        description: 'ถ่ายข้ามไหล่ตัวละครหญิง เห็นพระเอกยื่นซองจดหมายสีน้ำตาลวางลงบนโต๊ะระหว่างทั้งสองคน',
+        notes: 'ไฟ Warm จากโคมไฟโต๊ะ, Dolly เข้าช้าๆ',
+        duration: 15
+      }
+    ];
+
+    function showToast(message, icon = 'fa-circle-check text-brandGold') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto flex items-center gap-2.5 bg-brandDark border border-brandGold/40 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs sm:text-sm animate-fade-in';
+      el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 200);
+      }, 2200);
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatSeconds(totalSec) {
+      const s = Math.max(0, parseInt(totalSec, 10) || 0);
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // โหลดและบันทึกข้อมูลใน LocalStorage
+    function loadState() {
+      try {
+        const savedMeta = localStorage.getItem(STORAGE_KEY_META);
+        if (savedMeta) {
+          projectMeta = { ...projectMeta, ...JSON.parse(savedMeta) };
+        }
+        const savedShots = localStorage.getItem(STORAGE_KEY_SHOTS);
+        if (savedShots) {
+          shots = JSON.parse(savedShots);
+        } else {
+          shots = [...SAMPLE_SHOTS];
+        }
+        const savedBreakdown = localStorage.getItem(STORAGE_KEY_BREAKDOWN);
+        if (savedBreakdown) {
+          breakdownByScene = JSON.parse(savedBreakdown);
+        }
+      } catch (e) {
+        shots = [...SAMPLE_SHOTS];
+        breakdownByScene = {};
+      }
+
+      document.getElementById('meta-title').value = projectMeta.title || '';
+      document.getElementById('meta-director').value = projectMeta.director || '';
+      document.getElementById('meta-dop').value = projectMeta.dop || '';
+      document.getElementById('meta-date').value = projectMeta.date || '';
+      document.getElementById('meta-location').value = projectMeta.location || '';
+
+      syncBreakdownFromShotList(false);
+      syncPrintHeader();
+      renderShotTable();
+      renderBreakdownCards();
+      suggestNextShotNumber();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SHOTS, JSON.stringify(shots));
+        localStorage.setItem(STORAGE_KEY_META, JSON.stringify(projectMeta));
+        localStorage.setItem(STORAGE_KEY_BREAKDOWN, JSON.stringify(breakdownByScene));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+      syncPrintHeader();
+
+      if (activeRoomId) {
+        const syncPayload = {
+          roomId: activeRoomId,
+          meta: projectMeta,
+          shots: shots,
+          breakdown: breakdownByScene
+        };
+        if (window.pushCloudRoomState) {
+          window.pushCloudRoomState(activeRoomId, syncPayload);
+        }
+        if (localTabChannel) {
+          localTabChannel.postMessage(syncPayload);
+        }
+      }
+    }
+
+    // =========================================================================
+    // REALTIME COLLABORATION ROOM CONTROLS
+    // =========================================================================
+    function applyIncomingRoomState(data) {
+      if (!data) return;
+      if (data.meta) {
+        projectMeta = { ...projectMeta, ...data.meta };
+        document.getElementById('meta-title').value = projectMeta.title || '';
+        document.getElementById('meta-director').value = projectMeta.director || '';
+        document.getElementById('meta-dop').value = projectMeta.dop || '';
+        document.getElementById('meta-date').value = projectMeta.date || '';
+        document.getElementById('meta-location').value = projectMeta.location || '';
+      }
+
+      if (typeof data.shotsJson === 'string') {
+        try {
+          const parsedShots = JSON.parse(data.shotsJson);
+          if (Array.isArray(parsedShots)) shots = parsedShots;
+        } catch (e) {
+          // Keep current shots if malformed
+        }
+      } else if (Array.isArray(data.shots)) {
+        shots = data.shots;
+      }
+
+      if (typeof data.breakdownJson === 'string') {
+        try {
+          const parsedBreakdown = JSON.parse(data.breakdownJson);
+          if (parsedBreakdown && typeof parsedBreakdown === 'object') {
+            breakdownByScene = parsedBreakdown;
+          }
+        } catch (e) {
+          // Keep current breakdown if malformed
+        }
+      } else if (data.breakdown && typeof data.breakdown === 'object') {
+        breakdownByScene = data.breakdown;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEY_SHOTS, JSON.stringify(shots));
+        localStorage.setItem(STORAGE_KEY_META, JSON.stringify(projectMeta));
+        localStorage.setItem(STORAGE_KEY_BREAKDOWN, JSON.stringify(breakdownByScene));
+      } catch (e) {
+        // Ignore storage errors
+      }
+
+      syncPrintHeader();
+      renderShotTable();
+      if (activeWorkspaceTab === 'breakdown') renderBreakdownCards();
+    }
+
+    if (localTabChannel) {
+      localTabChannel.onmessage = (ev) => {
+        if (activeRoomId && ev.data && ev.data.roomId === activeRoomId) {
+          applyIncomingRoomState(ev.data);
+        }
+      };
+    }
+
+    function openCollabModal() {
+      document.getElementById('collab-modal').classList.remove('hidden');
+      document.getElementById('collab-modal').classList.add('flex');
+      if (activeRoomId) {
+        document.getElementById('collab-room-input').value = activeRoomId;
+      } else if (!document.getElementById('collab-room-input').value) {
+        generateNewRoomCode();
+      }
+    }
+
+    function closeCollabModal() {
+      document.getElementById('collab-modal').classList.add('hidden');
+      document.getElementById('collab-modal').classList.remove('flex');
+    }
+
+    function generateNewRoomCode() {
+      const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+      document.getElementById('collab-room-input').value = `FILM-${rand}`;
+    }
+
+    window.connectToRoomById = function (roomId) {
+      const cleanId = (roomId || '').trim().toUpperCase();
+      if (!cleanId) return;
+      activeRoomId = cleanId;
+
+      document.getElementById('collab-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
+      document.getElementById('collab-room-label').textContent = `ห้อง: ${activeRoomId}`;
+      document.getElementById('collab-active-info').classList.remove('hidden');
+      document.getElementById('collab-current-room-display').textContent = activeRoomId;
+
+      const cloudConnected = window.subscribeCloudRoom
+        ? window.subscribeCloudRoom(activeRoomId, applyIncomingRoomState)
+        : false;
+
+      if (cloudConnected) {
+        window.pushCloudRoomState(activeRoomId, {
+          meta: projectMeta,
+          shots: shots,
+          breakdown: breakdownByScene
+        });
+      }
+    };
+
+    function joinCollabRoom() {
+      const val = document.getElementById('collab-room-input').value.trim().toUpperCase();
+      if (!val) {
+        showToast('กรุณาระบุรหัสห้องก่อนเชื่อมต่อ', 'fa-circle-exclamation text-brandGold');
+        return;
+      }
+      window.connectToRoomById(val);
+      closeCollabModal();
+      showToast(`เชื่อมต่อห้อง "${val}" เรียบร้อยแล้ว แชร์รหัสนี้ให้ทีมงานได้เลย`);
+    }
+
+    function leaveCollabRoom() {
+      activeRoomId = '';
+      document.getElementById('collab-dot').className = 'w-2 h-2 rounded-full bg-gray-500 shrink-0';
+      document.getElementById('collab-room-label').textContent = 'โหมดส่วนตัว';
+      document.getElementById('collab-active-info').classList.add('hidden');
+      showToast('ออกจากห้องทำงานร่วมกันแล้ว');
+    }
+
+    function copyRoomInviteLink() {
+      const roomCode = (document.getElementById('collab-room-input').value || activeRoomId || '').trim().toUpperCase();
+      if (!roomCode) {
+        showToast('กรุณาตั้งรหัสห้องก่อนคัดลอก', 'fa-circle-exclamation text-brandGold');
+        return;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', roomCode);
+      const dummy = document.createElement('input');
+      dummy.value = `เข้าร่วมเขียน Shot List & Breakdown ห้อง: ${roomCode} | ลิงก์: ${url.toString()}`;
+      document.body.appendChild(dummy);
+      dummy.select();
+      document.execCommand('copy');
+      document.body.removeChild(dummy);
+      showToast(`คัดลอกรหัสห้อง "${roomCode}" และลิงก์เชิญแล้ว`);
+    }
+
+    function getUniqueScenesFromShots() {
+      const sceneMap = new Map();
+      shots.forEach((s) => {
+        const key = (s.scene || '1').trim();
+        if (!sceneMap.has(key)) {
+          sceneMap.set(key, []);
+        }
+        sceneMap.get(key).push(s);
+      });
+      return sceneMap;
+    }
+
+    function syncPrintHeader() {
+      document.getElementById('print-doc-type').textContent =
+        activeWorkspaceTab === 'breakdown' ? 'PRODUCTION SCRIPT / SCENE BREAKDOWN SHEET' : 'PRODUCTION SHOT LIST';
+      document.getElementById('print-project-title').textContent = projectMeta.title || 'PRODUCTION SHOT LIST';
+      document.getElementById('print-director').textContent = projectMeta.director || '-';
+      document.getElementById('print-dop').textContent = projectMeta.dop || '-';
+      document.getElementById('print-ad').textContent = projectMeta.location || '-';
+      document.getElementById('print-location').textContent = projectMeta.location || '-';
+      document.getElementById('print-shoot-date').textContent = projectMeta.date || '-';
+
+      const totalSec = shots.reduce((acc, item) => acc + (parseInt(item.duration, 10) || 0), 0);
+      const uniqueScenesCount = getUniqueScenesFromShots().size;
+      document.getElementById('print-total-scenes').textContent = uniqueScenesCount;
+      document.getElementById('print-total-shots').textContent = shots.length;
+      document.getElementById('print-total-duration').textContent = formatSeconds(totalSec);
+      document.getElementById('badge-scene-count').textContent = uniqueScenesCount;
+    }
+
+    function switchWorkspaceTab(tab) {
+      activeWorkspaceTab = tab;
+      const viewShotlist = document.getElementById('view-shotlist');
+      const viewBreakdown = document.getElementById('view-breakdown');
+      const tabShotBtn = document.getElementById('tab-shotlist');
+      const tabBreakBtn = document.getElementById('tab-breakdown');
+      const printBtnLabel = document.getElementById('print-btn-label');
+
+      if (tab === 'breakdown') {
+        syncBreakdownFromShotList(false);
+        renderBreakdownCards();
+        viewShotlist.classList.add('hidden');
+        viewBreakdown.classList.remove('hidden');
+
+        tabShotBtn.className = 'px-3.5 py-1.5 rounded-lg text-gray-300 hover:text-white font-display font-semibold text-xs sm:text-sm transition-all flex items-center gap-1.5';
+        tabBreakBtn.className = 'px-3.5 py-1.5 rounded-lg bg-brandGold text-black font-display font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5';
+        printBtnLabel.textContent = 'ปริ้น Breakdown';
+      } else {
+        viewBreakdown.classList.add('hidden');
+        viewShotlist.classList.remove('hidden');
+
+        tabShotBtn.className = 'px-3.5 py-1.5 rounded-lg bg-brandGold text-black font-display font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5';
+        tabBreakBtn.className = 'px-3.5 py-1.5 rounded-lg text-gray-300 hover:text-white font-display font-semibold text-xs sm:text-sm transition-all flex items-center gap-1.5';
+        printBtnLabel.textContent = 'ปริ้น Shot List';
+      }
+      syncPrintHeader();
+    }
+
+    // ดึงข้อมูลจาก Shot List มาเติมลงโครงสร้าง Breakdown ของแต่ละซีนอัตโนมัติ
+    function syncBreakdownFromShotList(notify = false) {
+      const sceneMap = getUniqueScenesFromShots();
+
+      sceneMap.forEach((sceneShots, sceneKey) => {
+        const firstLoc = sceneShots.find(s => s.location && s.location !== '-')?.location || '';
+        const upperLoc = firstLoc.toUpperCase();
+        const detectedIntExt = upperLoc.includes('EXT') ? 'EXT.' : (upperLoc.includes('INT') ? 'INT.' : 'INT./EXT.');
+        const detectedTime = (firstLoc.includes('ค่ำ') || firstLoc.includes('กลางคืน') || upperLoc.includes('NIGHT')) ? 'NIGHT (กลางคืน)' : 'DAY (กลางวัน)';
+
+        // รวมข้อมูลกล้อง/เลนส์/อุปกรณ์/เสียงจากทุกช็อตในซีนนี้
+        const autoLenses = [...new Set(sceneShots.map(s => s.lens).filter(v => v && v !== '-'))];
+        const autoMovements = [...new Set(sceneShots.map(s => s.movement).filter(v => v && v !== 'Static'))];
+        const autoNotes = [...new Set(sceneShots.map(s => s.notes).filter(v => v && v !== '-'))];
+
+        const suggestedGear = [
+          autoLenses.length ? `เลนส์: ${autoLenses.join(', ')}` : '',
+          autoMovements.length ? `การเคลื่อนกล้อง: ${autoMovements.join(', ')}` : ''
+        ].filter(Boolean).join(' | ');
+
+        const suggestedSound = autoNotes.join(' / ');
+
+        if (!breakdownByScene[sceneKey]) {
+          breakdownByScene[sceneKey] = {
+            intExt: detectedIntExt,
+            dayNight: detectedTime,
+            locationName: firstLoc,
+            cast: '',
+            extras: '',
+            props: '',
+            wardrobe: '',
+            makeup: '',
+            sound: suggestedSound,
+            equipment: suggestedGear,
+            specialNotes: ''
+          };
+        } else {
+          // อัปเดตค่าอ้างอิงอัตโนมัติหากช่องนั้นยังว่างอยู่
+          if (!breakdownByScene[sceneKey].locationName && firstLoc) {
+            breakdownByScene[sceneKey].locationName = firstLoc;
+          }
+          if (!breakdownByScene[sceneKey].equipment && suggestedGear) {
+            breakdownByScene[sceneKey].equipment = suggestedGear;
+          }
+          if (!breakdownByScene[sceneKey].sound && suggestedSound) {
+            breakdownByScene[sceneKey].sound = suggestedSound;
+          }
+        }
+      });
+
+      saveState();
+      if (notify) {
+        renderBreakdownCards();
+        showToast('ซิงก์ข้อมูลล่าสุดจาก Shot List เข้าสู่ Breakdown แล้ว');
+      }
+    }
+
+    function updateBreakdownField(sceneKey, field, value) {
+      if (!breakdownByScene[sceneKey]) {
+        breakdownByScene[sceneKey] = {};
+      }
+      breakdownByScene[sceneKey][field] = value;
+      saveState();
+    }
+
+    function renderBreakdownCards() {
+      const container = document.getElementById('breakdown-cards-container');
+      const emptyState = document.getElementById('breakdown-empty-state');
+      const sceneMap = getUniqueScenesFromShots();
+
+      if (sceneMap.size === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const cardsHtml = [];
+
+      sceneMap.forEach((sceneShots, sceneKey) => {
+        const bd = breakdownByScene[sceneKey] || {};
+        const sceneDuration = sceneShots.reduce((sum, s) => sum + (parseInt(s.duration, 10) || 0), 0);
+        const combinedSummary = sceneShots
+          .map(s => `[Shot ${s.shot} - ${s.size.split(' ')[0]}] ${s.description}`)
+          .join(' • ');
+
+        const shotBadges = sceneShots
+          .map(s => `<span class="print-badge inline-block px-2 py-0.5 rounded bg-white/10 text-[11px] font-mono text-gray-200 mr-1 mb-1">Shot ${escapeHtml(s.shot)} (${escapeHtml(s.size.split(' ')[0])})</span>`)
+          .join('');
+
+        cardsHtml.push(`
+          <article class="breakdown-card bg-brandDark border border-white/15 rounded-2xl overflow-hidden shadow-lg">
+            <!-- Scene Header Bar -->
+            <div class="breakdown-card-header bg-black/80 px-4 sm:px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="px-3 py-1 rounded-lg bg-brandGold text-black font-display font-bold text-sm">
+                  SCENE ${escapeHtml(sceneKey)}
+                </span>
+                <div class="flex items-center gap-2 text-xs">
+                  <select onchange="updateBreakdownField('${escapeHtml(sceneKey)}', 'intExt', this.value)" class="bg-brandDark border border-white/15 rounded-lg px-2 py-1 text-white font-semibold focus:border-brandGold focus:outline-none">
+                    <option value="INT." ${bd.intExt === 'INT.' ? 'selected' : ''}>INT. (ภายใน)</option>
+                    <option value="EXT." ${bd.intExt === 'EXT.' ? 'selected' : ''}>EXT. (ภายนอก)</option>
+                    <option value="INT./EXT." ${bd.intExt === 'INT./EXT.' ? 'selected' : ''}>INT./EXT.</option>
+                  </select>
+                  <select onchange="updateBreakdownField('${escapeHtml(sceneKey)}', 'dayNight', this.value)" class="bg-brandDark border border-white/15 rounded-lg px-2 py-1 text-white font-semibold focus:border-brandGold focus:outline-none">
+                    <option value="DAY (กลางวัน)" ${bd.dayNight === 'DAY (กลางวัน)' ? 'selected' : ''}>DAY (กลางวัน)</option>
+                    <option value="NIGHT (กลางคืน)" ${bd.dayNight === 'NIGHT (กลางคืน)' ? 'selected' : ''}>NIGHT (กลางคืน)</option>
+                    <option value="DUSK / DAWN (เช้าตรู่/พลบค่ำ)" ${bd.dayNight === 'DUSK / DAWN (เช้าตรู่/พลบค่ำ)' ? 'selected' : ''}>DUSK / DAWN</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="text-xs text-gray-300 font-mono">
+                จำนวน <strong>${sceneShots.length}</strong> ช็อต | เวลารวม <strong>${formatSeconds(sceneDuration)}</strong> (${sceneDuration}s)
+              </div>
+            </div>
+
+            <!-- Auto-Referenced Shot List Summary -->
+            <div class="p-4 sm:p-5 space-y-4">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div class="breakdown-box lg:col-span-4 bg-brandBlack/70 border border-white/10 rounded-xl p-3">
+                  <label class="block text-[10px] font-bold uppercase tracking-wider text-brandGold mb-1">สถานที่ถ่ายทำ (Set / Location)</label>
+                  <input type="text" value="${escapeHtml(bd.locationName || '')}" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'locationName', this.value)" placeholder="ระบุสถานที่ของซีนนี้" class="w-full bg-transparent text-xs sm:text-sm text-white focus:outline-none">
+                </div>
+                <div class="breakdown-box lg:col-span-8 bg-brandBlack/70 border border-white/10 rounded-xl p-3">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-brandGold mb-1">สรุปเหตุการณ์อ้างอิงจาก Shot List (Auto-Referenced Action)</div>
+                  <p class="text-xs text-gray-200 leading-relaxed">${escapeHtml(combinedSummary)}</p>
+                  <div class="mt-2">${shotBadges}</div>
+                </div>
+              </div>
+
+              <!-- Standard Film Breakdown Categories (Color-Coded Tags) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- 1. Cast / นักแสดง -->
+                <div class="breakdown-box bg-brandBlack border border-red-500/30 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-red-400 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    <span>CAST (นักแสดงหลัก)</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'cast', this.value)" placeholder="รายชื่อตัวละคร / นักแสดง..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.cast || '')}</textarea>
+                </div>
+
+                <!-- 2. Extras / นักแสดงสมทบ -->
+                <div class="breakdown-box bg-brandBlack border border-emerald-500/30 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>EXTRAS (นักแสดงประกอบ)</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'extras', this.value)" placeholder="จำนวนคนเดินผ่าน, ผู้โดยสาร..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.extras || '')}</textarea>
+                </div>
+
+                <!-- 3. Props / อุปกรณ์ประกอบฉาก -->
+                <div class="breakdown-box bg-brandBlack border border-purple-500/30 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-purple-400 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                    <span>PROPS (พร็อพ / ของประกอบฉาก)</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'props', this.value)" placeholder="กระเป๋าเดินทาง, นาฬิกา, ซองจดหมาย..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.props || '')}</textarea>
+                </div>
+
+                <!-- 4. Wardrobe / เครื่องแต่งกาย -->
+                <div class="breakdown-box bg-brandBlack border border-amber-500/30 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-amber-400 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span>WARDROBE (เสื้อผ้า / คอสตูม)</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'wardrobe', this.value)" placeholder="ชุดโค้ทกันฝน, ชุดนักเรียน..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.wardrobe || '')}</textarea>
+                </div>
+
+                <!-- 5. Makeup & Hair -->
+                <div class="breakdown-box bg-brandBlack border border-pink-500/30 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-pink-400 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+                    <span>MAKEUP / HAIR (แต่งหน้า-ทำผม)</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'makeup', this.value)" placeholder="เอฟเฟกต์เปียกฝน, แผล, ทรงผม..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.makeup || '')}</textarea>
+                </div>
+
+                <!-- 6. Sound & Music (ดึงจาก Shot List) -->
+                <div class="breakdown-box bg-brandBlack border border-sky-500/30 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-sky-400 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                    <span>SOUND / DIALOGUE (เสียง & บท)</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'sound', this.value)" placeholder="ไมค์บูม, เสียงบรรยากาศ..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.sound || '')}</textarea>
+                </div>
+
+                <!-- 7. Camera / Lighting / Grip (ดึงจาก Shot List) -->
+                <div class="breakdown-box bg-brandBlack border border-brandGold/40 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-brandGold mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-brandGold"></span>
+                    <span>CAMERA / LIGHTING / GRIP</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'equipment', this.value)" placeholder="เลนส์, Gimbal, ไฟ Key Light..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.equipment || '')}</textarea>
+                </div>
+
+                <!-- 8. Special Equipment / Notes -->
+                <div class="breakdown-box bg-brandBlack border border-white/15 rounded-xl p-3">
+                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-gray-300 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-gray-400"></span>
+                    <span>SPECIAL NOTES / ART / VFX</span>
+                  </label>
+                  <textarea rows="2" oninput="updateBreakdownField('${escapeHtml(sceneKey)}', 'specialNotes', this.value)" placeholder="เครื่องทำฝน, รถเข้าฉาก, หมายเหตุ..." class="w-full bg-transparent text-xs text-white focus:outline-none">${escapeHtml(bd.specialNotes || '')}</textarea>
+                </div>
+              </div>
+            </div>
+          </article>
+        `);
+      });
+
+      container.innerHTML = cardsHtml.join('');
+    }
+
+    // ผูก Event กับช่องข้อมูลโปรเจกต์
+    ['meta-title', 'meta-director', 'meta-dop', 'meta-date', 'meta-location'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        projectMeta = {
+          title: document.getElementById('meta-title').value,
+          director: document.getElementById('meta-director').value,
+          dop: document.getElementById('meta-dop').value,
+          date: document.getElementById('meta-date').value,
+          location: document.getElementById('meta-location').value
+        };
+        saveState();
+      });
+    });
+
+    function suggestNextShotNumber() {
+      if (shots.length === 0) {
+        document.getElementById('in-scene').value = '1';
+        document.getElementById('in-shot').value = '1';
+        return;
+      }
+      const last = shots[shots.length - 1];
+      document.getElementById('in-scene').value = last.scene;
+      const numericShot = parseInt(last.shot, 10);
+      document.getElementById('in-shot').value = !Number.isNaN(numericShot) ? String(numericShot + 1) : '';
+      if (last.location && last.location !== '-') {
+        document.getElementById('in-location').value = last.location;
+      }
+    }
+
+    // เพิ่มหรือบันทึกการแก้ไข Shot
+    function handleSaveShot(event) {
+      event.preventDefault();
+
+      const editId = document.getElementById('edit-shot-id').value;
+      const shotObj = {
+        id: editId || `sh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        completed: false,
+        scene: document.getElementById('in-scene').value.trim(),
+        shot: document.getElementById('in-shot').value.trim(),
+        size: document.getElementById('in-size').value,
+        angle: document.getElementById('in-angle').value,
+        movement: document.getElementById('in-movement').value,
+        lens: document.getElementById('in-lens').value.trim() || '-',
+        location: document.getElementById('in-location').value.trim() || '-',
+        description: document.getElementById('in-description').value.trim(),
+        notes: document.getElementById('in-notes').value.trim() || '-',
+        duration: Math.max(1, parseInt(document.getElementById('in-duration').value, 10) || 5)
+      };
+
+      if (editId) {
+        const idx = shots.findIndex((s) => s.id === editId);
+        if (idx !== -1) {
+          shotObj.completed = shots[idx].completed;
+          shots[idx] = shotObj;
+        }
+        showToast(`อัปเดต Scene ${shotObj.scene} / Shot ${shotObj.shot} แล้ว`);
+        cancelEditMode();
+      } else {
+        shots.push(shotObj);
+        showToast(`เพิ่ม Scene ${shotObj.scene} / Shot ${shotObj.shot} ลงตารางแล้ว`);
+        document.getElementById('in-description').value = '';
+        document.getElementById('in-notes').value = '';
+        suggestNextShotNumber();
+      }
+
+      syncBreakdownFromShotList(false);
+      saveState();
+      renderShotTable();
+      if (activeWorkspaceTab === 'breakdown') renderBreakdownCards();
+    }
+
+    function editShot(id) {
+      const item = shots.find((s) => s.id === id);
+      if (!item) return;
+
+      document.getElementById('edit-shot-id').value = item.id;
+      document.getElementById('in-scene').value = item.scene;
+      document.getElementById('in-shot').value = item.shot;
+      document.getElementById('in-size').value = item.size;
+      document.getElementById('in-angle').value = item.angle;
+      document.getElementById('in-movement').value = item.movement;
+      document.getElementById('in-lens').value = item.lens === '-' ? '' : item.lens;
+      document.getElementById('in-location').value = item.location === '-' ? '' : item.location;
+      document.getElementById('in-duration').value = item.duration;
+      document.getElementById('in-description').value = item.description;
+      document.getElementById('in-notes').value = item.notes === '-' ? '' : item.notes;
+
+      document.getElementById('form-heading').innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>กำลังแก้ไข: Scene ${escapeHtml(item.scene)} / Shot ${escapeHtml(item.shot)}</span>
+      `;
+      document.getElementById('submit-shot-btn').innerHTML = `<i class="fa-solid fa-check"></i><span>บันทึกการแก้ไข</span>`;
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+      document.getElementById('in-description').focus();
+    }
+
+    function cancelEditMode() {
+      document.getElementById('edit-shot-id').value = '';
+      document.getElementById('form-heading').innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-brandGold"></span>
+        <span>เพิ่มช็อตใหม่เข้าตาราง (Add New Shot)</span>
+      `;
+      document.getElementById('submit-shot-btn').innerHTML = `<i class="fa-solid fa-plus"></i><span>เพิ่มช็อตลงตาราง</span>`;
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+      document.getElementById('in-description').value = '';
+      document.getElementById('in-notes').value = '';
+      suggestNextShotNumber();
+    }
+
+    function deleteShot(id) {
+      shots = shots.filter((s) => s.id !== id);
+      if (document.getElementById('edit-shot-id').value === id) {
+        cancelEditMode();
+      }
+      saveState();
+      renderShotTable();
+      if (activeWorkspaceTab === 'breakdown') renderBreakdownCards();
+      showToast('ลบรายการช็อตออกจากตารางแล้ว', 'fa-trash-can text-red-400');
+    }
+
+    function moveShot(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= shots.length) return;
+      const temp = shots[index];
+      shots[index] = shots[targetIndex];
+      shots[targetIndex] = temp;
+      saveState();
+      renderShotTable();
+    }
+
+    function toggleShotCompleted(id) {
+      const item = shots.find((s) => s.id === id);
+      if (!item) return;
+      item.completed = !item.completed;
+      saveState();
+      renderShotTable();
+    }
+
+    // แสดงผลตาราง Shot List
+    function renderShotTable() {
+      const tbody = document.getElementById('shot-table-body');
+      const emptyState = document.getElementById('table-empty-state');
+      const filterText = (document.getElementById('filter-scene-input').value || '').trim().toLowerCase();
+
+      const filtered = shots.filter((s) => {
+        if (!filterText) return true;
+        return (
+          s.scene.toLowerCase().includes(filterText) ||
+          s.shot.toLowerCase().includes(filterText) ||
+          s.size.toLowerCase().includes(filterText) ||
+          s.location.toLowerCase().includes(filterText) ||
+          s.description.toLowerCase().includes(filterText) ||
+          s.notes.toLowerCase().includes(filterText)
+        );
+      });
+
+      const totalSec = shots.reduce((sum, item) => sum + (parseInt(item.duration, 10) || 0), 0);
+      document.getElementById('badge-shot-count').textContent = `${shots.length} ช็อต`;
+      document.getElementById('badge-total-time').textContent = `รวม ${formatSeconds(totalSec)}`;
+      syncPrintHeader();
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map((item) => {
+        const realIndex = shots.findIndex((s) => s.id === item.id);
+        const rowOpacity = item.completed ? 'opacity-60 bg-white/[0.02]' : 'hover:bg-white/[0.03]';
+        const shortSize = item.size.split(' ')[0];
+
+        return `
+          <tr class="${rowOpacity} transition-colors">
+            <td class="py-3 px-3 text-center align-top">
+              <input
+                type="checkbox"
+                ${item.completed ? 'checked' : ''}
+                onchange="toggleShotCompleted('${item.id}')"
+                class="w-4 h-4 rounded accent-brandGold cursor-pointer"
+                title="ติ๊กเมื่อถ่ายช็อตนี้เสร็จแล้ว"
+              >
+            </td>
+            <td class="py-3 px-3 font-mono font-bold text-brandGold align-top">${escapeHtml(item.scene)}</td>
+            <td class="py-3 px-3 font-mono font-bold text-white align-top">${escapeHtml(item.shot)}</td>
+            <td class="py-3 px-3 align-top">
+              <span class="print-badge inline-block px-2 py-0.5 rounded bg-brandGold/15 text-brandGold border border-brandGold/30 text-[11px] font-semibold">
+                ${escapeHtml(shortSize)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-gray-200 align-top">${escapeHtml(item.angle)}</td>
+            <td class="py-3 px-3 text-gray-200 align-top">${escapeHtml(item.movement)}</td>
+            <td class="py-3 px-3 font-mono text-gray-300 align-top">${escapeHtml(item.lens)}</td>
+            <td class="py-3 px-3 text-gray-200 align-top">${escapeHtml(item.location)}</td>
+            <td class="py-3 px-3 text-white leading-relaxed align-top">${escapeHtml(item.description)}</td>
+            <td class="py-3 px-3 text-gray-300 align-top">${escapeHtml(item.notes)}</td>
+            <td class="py-3 px-3 font-mono text-center text-gray-200 align-top">${item.duration}s</td>
+            <td class="no-print py-3 px-3 text-center align-top">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="moveShot(${realIndex}, -1)" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-gray-300 hover:text-white" title="เลื่อนขึ้น">
+                  <i class="fa-solid fa-arrow-up text-[11px]"></i>
+                </button>
+                <button type="button" onclick="moveShot(${realIndex}, 1)" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-gray-300 hover:text-white" title="เลื่อนลง">
+                  <i class="fa-solid fa-arrow-down text-[11px]"></i>
+                </button>
+                <button type="button" onclick="editShot('${item.id}')" class="p-1.5 rounded-lg bg-brandGold/15 hover:bg-brandGold text-brandGold hover:text-black" title="แก้ไขช็อตนี้">
+                  <i class="fa-solid fa-pen text-[11px]"></i>
+                </button>
+                <button type="button" onclick="deleteShot('${item.id}')" class="p-1.5 rounded-lg bg-red-500/15 hover:bg-red-500 text-red-400 hover:text-white" title="ลบช็อตนี้">
+                  <i class="fa-solid fa-trash text-[11px]"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // สั่งปริ้น / Export PDF ผ่านเบราว์เซอร์ (รองรับทั้งหน้า Shot List และหน้า Scene Breakdown)
+    function printCurrentView() {
+      if (shots.length === 0) {
+        showToast('กรุณาเพิ่มรายการช็อตอย่างน้อย 1 รายการก่อนปริ้น', 'fa-circle-exclamation text-brandGold');
+        return;
+      }
+      syncPrintHeader();
+      window.print();
+    }
+
+    // โหลดข้อมูลตัวอย่าง
+    function loadSampleData() {
+      shots = JSON.parse(JSON.stringify(SAMPLE_SHOTS));
+      breakdownByScene = {
+        '1': {
+          intExt: 'EXT.',
+          dayNight: 'NIGHT (กลางคืน)',
+          locationName: 'EXT. ชานชาลารถไฟสายใต้ - ค่ำ',
+          cast: 'เอก (พระเอก)',
+          extras: 'ผู้โดยสารรอรถไฟ 5-8 คน',
+          props: 'กระเป๋าเดินทางหนังใบเก่า, นาฬิกาข้อมือ, ตั๋วรถไฟ',
+          wardrobe: 'เสื้อแจ็คเก็ตกันฝนสีเข้ม, กางเกงยีนส์',
+          makeup: 'เอฟเฟกต์ผมและเสื้อเปียกละอองฝน',
+          sound: 'เสียงฝนตก + เสียงประกาศสถานี + บทพูดเปิดฉาก',
+          equipment: 'เลนส์ 24mm / 35mm / 85mm, Gimbal, ไฟ Backlight, เครื่องทำฝน',
+          specialNotes: 'ขออนุญาตใช้พื้นที่ชานชาลาช่วงหลัง 22.00 น.'
+        },
+        '2': {
+          intExt: 'INT.',
+          dayNight: 'NIGHT (กลางคืน)',
+          locationName: 'INT. ตู้โดยสารรถไฟ - ค่ำ',
+          cast: 'เอก (พระเอก), มิน (นางเอก)',
+          extras: 'ผู้โดยสารนั่งไกลๆ 2 คน',
+          props: 'ซองจดหมายสีน้ำตาล, แก้วกาแฟกระดาษ',
+          wardrobe: 'เอก: เสื้อเชิ้ตด้านใน / มิน: เสื้อโค้ทสีเบจ',
+          makeup: 'ธรรมชาติ (Natural Look)',
+          sound: 'เสียงรถไฟวิ่ง + บทสนทนาในตู้โดยสาร',
+          equipment: 'เลนส์ 50mm / 24fps, Dolly Track, ไฟ Warm บนโต๊ะ',
+          specialNotes: 'ติดไฟ LED ด้านนอกหน้าต่างจำลองแสงไฟผ่าน'
+        }
+      };
+      if (!document.getElementById('meta-title').value.trim()) {
+        document.getElementById('meta-title').value = 'คืนสุดท้ายที่สถานีรถไฟสายใต้';
+        document.getElementById('meta-director').value = 'ณัฐพล วงศ์สุวรรณ';
+        document.getElementById('meta-dop').value = 'กิตติภพ แสงทอง';
+        document.getElementById('meta-location').value = 'สถานีรถไฟสายใต้';
+        projectMeta = {
+          title: document.getElementById('meta-title').value,
+          director: document.getElementById('meta-director').value,
+          dop: document.getElementById('meta-dop').value,
+          date: document.getElementById('meta-date').value,
+          location: document.getElementById('meta-location').value
+        };
+      }
+      saveState();
+      renderShotTable();
+      renderBreakdownCards();
+      suggestNextShotNumber();
+      showToast('โหลดตัวอย่าง Shot List และ Scene Breakdown เรียบร้อยแล้ว');
+    }
+
+    // ส่งออกไฟล์ JSON (รวมทั้ง Shot List และ Breakdown)
+    function exportJsonFile() {
+      const payload = {
+        meta: projectMeta,
+        shots: shots,
+        breakdown: breakdownByScene,
+        exportedAt: new Date().toISOString()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (projectMeta.title || 'shot-list-breakdown').replace(/[^a-zA-Z0-9ก-๙_-]/g, '_');
+      a.href = url;
+      a.download = `${safeName}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('บันทึกไฟล์ข้อมูล Shot List & Breakdown (.json) แล้ว');
+    }
+
+    // นำเข้าไฟล์ JSON
+    function importJsonFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.shots)) {
+            shots = parsed.shots;
+            breakdownByScene = parsed.breakdown || {};
+            if (parsed.meta) {
+              projectMeta = { ...projectMeta, ...parsed.meta };
+              document.getElementById('meta-title').value = projectMeta.title || '';
+              document.getElementById('meta-director').value = projectMeta.director || '';
+              document.getElementById('meta-dop').value = projectMeta.dop || '';
+              document.getElementById('meta-date').value = projectMeta.date || '';
+              document.getElementById('meta-location').value = projectMeta.location || '';
+            }
+            syncBreakdownFromShotList(false);
+            saveState();
+            renderShotTable();
+            renderBreakdownCards();
+            suggestNextShotNumber();
+            showToast('นำเข้าข้อมูล Shot List & Breakdown สำเร็จ');
+          } else {
+            showToast('รูปแบบไฟล์ไม่ถูกต้อง', 'fa-triangle-exclamation text-red-400');
+          }
+        } catch (err) {
+          showToast('ไม่สามารถอ่านไฟล์ได้', 'fa-triangle-exclamation text-red-400');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // Modal ล้างตาราง
+    function openClearModal() {
+      document.getElementById('clear-modal').classList.remove('hidden');
+      document.getElementById('clear-modal').classList.add('flex');
+    }
+
+    function closeClearModal() {
+      document.getElementById('clear-modal').classList.add('hidden');
+      document.getElementById('clear-modal').classList.remove('flex');
+    }
+
+    function confirmClearAll() {
+      shots = [];
+      breakdownByScene = {};
+      cancelEditMode();
+      saveState();
+      renderShotTable();
+      renderBreakdownCards();
+      suggestNextShotNumber();
+      closeClearModal();
+      showToast('ล้างข้อมูลทั้งหมดแล้ว', 'fa-trash-can text-red-400');
+    }
+
+    window.addEventListener('DOMContentLoaded', loadState);
+  </script>
+</body>
+</html>
